@@ -1,0 +1,4 @@
+# midway-nx: hand-written natives in use.
+# 2026-12-27, from the PC profile (first mission); found by tools/natives_find.py, the same instructions as the functions these natives were written for.
+82561A30 id=82C111C0 exact=r3   # C runtime memcpy (2.2 % of the game's code)
+82563450 id=827E7A40   # C runtime memset (0.7 %)

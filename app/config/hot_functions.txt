@@ -1,0 +1,1 @@
+# midway-nx: functions placed together. Empty until this game has its own measurements.

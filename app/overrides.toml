@@ -1,0 +1,60 @@
+# midway-nx: function boundaries and indirect calls found by the analysis tools, each with its evidence.
+[functions]
+
+# Code pointers into unclaimed gaps, stored in data (vtables, callback tables) or built in code (lis/addi:
+# callbacks passed at run time), accepted by tools/pointer_fixpoint.py pass 1: the scratch listing fits
+# in the gap (or continues only into a registered function it branches to: "then the registered tail"),
+# ends in a terminator and reads no register that is undefined at a function entry. The comment says
+# where the pointer is stored ("pointer at") or built ("built at", inside the code range).
+"0x821C91C8" = { }  # 2 instructions, pointer at 0x8200D03C (+3 more)
+"0x821CEB58" = { }  # 2 instructions, pointer at 0x8200DAF4
+"0x821DC608" = { }  # 2 instructions, pointer at 0x8200D070
+"0x821EDEE0" = { }  # 7 instructions, pointer at 0x8200FD78 (+1 more)
+"0x8236BE00" = { }  # 32 in the gap, then the registered tail sub_8236BE80, pointer at 0x82024150
+"0x823778A8" = { }  # 29 in the gap, then the registered tail sub_8237791C, pointer at 0x82024840
+"0x82382308" = { }  # 34 in the gap, then the registered tail sub_82382390, pointer at 0x82024DE8
+"0x823C3630" = { }  # 29 in the gap, then the registered tail sub_823C36A4, pointer at 0x8202BED4
+"0x823C87A0" = { }  # 3 instructions, pointer at 0x8202BFFC (+4 more)
+"0x823C8DF0" = { }  # 4 instructions, pointer at 0x8202BDB4 (+1 more)
+"0x823C90F0" = { }  # 6 instructions, pointer at 0x8202C090
+"0x823CC818" = { }  # 9 in the gap, then the registered tail sub_823CC83C, pointer at 0x8202BF08 (+4 more)
+"0x823CC860" = { }  # 7 in the gap, then the registered tail sub_823CC87C, pointer at 0x8202BEFC (+4 more)
+"0x823D12C0" = { }  # 2 instructions, pointer at 0x8202D0D0
+"0x823D21D8" = { }  # 2 instructions, pointer at 0x8202D0BC
+"0x823D33B0" = { }  # 2 instructions, pointer at 0x8202D1E8
+"0x823D33C0" = { }  # 2 instructions, pointer at 0x8202D1D0
+"0x823D33D8" = { }  # 2 instructions, pointer at 0x8202D1A0
+"0x823D33E0" = { }  # 2 instructions, pointer at 0x8202D0B4 (+1 more)
+"0x823D33E8" = { }  # 2 instructions, pointer at 0x8202D1D8
+"0x823D33F8" = { }  # 2 instructions, pointer at 0x8202D1A8 (+1 more)
+"0x823D3400" = { }  # 2 instructions, pointer at 0x8202D1B4
+"0x823D3418" = { }  # 2 instructions, pointer at 0x8202D110 (+1 more)
+"0x823E7758" = { }  # 4 in the gap, then the registered tail sub_823E7768, pointer at 0x8202EA94 (+1 more)
+"0x824023E8" = { }  # 10 instructions, pointer at 0x820336F0 (+1 more)
+"0x824C6018" = { }  # 11 instructions, pointer at 0x8200F474 (+25 more)
+"0x824D3128" = { }  # 3 instructions, pointer at 0x8203BF90
+"0x8250B638" = { }  # 3 instructions, pointer at 0x8203DE80
+"0x82522A98" = { }  # 1 instructions, pointer at 0x8203F680
+"0x82540C90" = { }  # 4 instructions, pointer at 0x820441C4
+"0x8254DA60" = { }  # 4 instructions, pointer at 0x82044530
+"0x8255FF58" = { }  # 8 instructions, pointer at 0x8201C73C
+"0x825D49D8" = { }  # 4 instructions, pointer at 0x8204DCF0 (+2 more)
+"0x825D4D08" = { }  # 10 instructions, pointer at 0x8204DEB4 (+2 more)
+"0x825D4D30" = { }  # 10 instructions, pointer at 0x8204DEB8 (+2 more)
+"0x825D4D58" = { }  # 10 instructions, pointer at 0x8204DEBC (+2 more)
+"0x825D4D80" = { }  # 10 instructions, pointer at 0x8204DEC0 (+2 more)
+"0x825D51B0" = { }  # 8 instructions, pointer at 0x8204DEF4 (+1 more)
+"0x825D51D0" = { }  # 4 instructions, built at 0x825DE9AC (+1 more)
+"0x825D51E0" = { }  # 4 instructions, built at 0x825DE5C4
+"0x825D51F0" = { }  # 4 instructions, built at 0x825DEE5C
+"0x825D5200" = { }  # 4 instructions, built at 0x825DE8C4
+"0x825D5210" = { }  # 4 instructions, built at 0x825DE6A4
+"0x825D5220" = { }  # 4 instructions, built at 0x825DE44C
+"0x825D5230" = { }  # 4 instructions, built at 0x825DEEF4
+"0x825D5240" = { }  # 4 instructions, built at 0x825DE6F4
+"0x825D5250" = { }  # 4 instructions, built at 0x825DE49C
+"0x825D5260" = { }  # 4 instructions, built at 0x825DE914
+"0x82642628" = { }  # 6 instructions, built at 0x8264265C
+"0x82675E20" = { }  # 4 instructions, built at 0x82676A1C
+"0x82675E30" = { }  # 30 instructions, built at 0x82676A28
+"0x82719290" = { }  # 20 instructions, pointer at 0x82082254 (+1 more)

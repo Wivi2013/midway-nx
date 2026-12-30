@@ -19,7 +19,7 @@ recompiled to run specifically on the Switch, and it does not need any kind of o
 
   2.1: Attach the Title Update 1 package too (`TU_19K61UP_0000004000000.0000000000081`, found in `Content/0000000000000000/534307D9/000B0000/` on your Xbox 360).
 
-3: Press `Start building` then let the browser do its thing. It builds the port from your own files, right there on your computer: nothing gets uploaded. It takes a while and your CPU will be busy, so go grab a coffee. Keep the tab open.
+3: Press `Start building` then let the browser do its thing. It builds the port from your own files, right there on your computer: nothing gets uploaded. It takes about 13 minutes on a fast computer and your CPU will be busy, so go grab a coffee. Keep the tab open.
 
   3.1: When it is done, press `Save as zip`.
 
@@ -58,7 +58,19 @@ Press L and + at the same time to open the menu. It has the following pages:
 | Menu | Menu style, background opacity, the buttons that open it, FPS counter |
 | Achievements | The ones you unlocked |
 
-The menu comes in five styles: Bridge, Chart, Radar, Flight Deck and Periscope. The destroyer you see in the periscope is my own lineart, by the way. Mari is eternal and will always be.
+The menu comes in five styles, Radar being the default one:
+
+<div align="center">
+
+<img src="misc/menu_radar.gif" alt="Radar style" width="45%">
+<img src="misc/menu_bridge.png" alt="Ship's Bridge style" width="45%">
+<img src="misc/menu_chart.png" alt="Pacific Chart style" width="45%">
+<img src="misc/menu_flight_deck.png" alt="Flight Deck style" width="45%">
+<img src="misc/menu_periscope.png" alt="Periscope style" width="45%">
+
+</div>
+
+The destroyer you see in the periscope is my own lineart, by the way. Mari is eternal and will always be.
 
 These settings are changed at the time you apply and get saved on the configuration file. So every time you open the game, it will be configured just as it was last time you played.
 

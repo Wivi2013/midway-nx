@@ -1,0 +1,30 @@
+# Functions of the game that change what several units use. While units' turns run on several cores (app/src/cpu/midway_units.cpp), one
+# thread at a time runs them: tools/midway_thread_state.py puts a midway::UnitsGuard at their start. Found by measurement
+# (race_census.cpp, RACE_UNITS=1). One address a line, then what it is.
+821A26A0 a link between two units (who aims at or follows whom) is made
+821A2778 ... and let go
+821A1FE8 ... and looked for
+821A2310 ... all of one unit's
+821A2470 ... all of one unit's
+822CBD30 a shot hits
+822DFFD8 an effect with its light and sound is made
+822DF208 ... stopped or moved on
+822DF6D0 ... a sound of it
+822DF2F0 ... a kind of it is changed
+824BE988 ... its place in the scene
+821FAB50 a gun fires
+8233F440 a unit joins the world's lists
+8233E1D0 ... another parent
+8233DD80 ... leaves
+8233E508 a unit ends
+82232718 ... and those on it
+8233E400 ... and is told so
+8233D940 a unit is damaged
+82260480 ... a ship
+82263130 ... goes down
+82232E40 ... with its explosion
+822E83A8 ... and what it does next
+822871B8 a ship is taken from the list of those with water in them (8226DBA0 puts it in: UnitsEnter, midway_thread_state.py)
+822DE198 a gunner is told of a target
+821FB478 ... in another's list
+821FCAE8 ... and goes through his own

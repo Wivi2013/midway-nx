@@ -1,0 +1,3 @@
+# midway-nx: hand-picked machine copies.
+82561A30   # C runtime memcpy
+82563450   # C runtime memset

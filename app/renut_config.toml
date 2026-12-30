@@ -1,0 +1,44 @@
+# midway-nx (Battlestations: Midway, title 534307D9, XDK 2.0.4314): ReXGlue code generation.
+# "renut" is the base's internal project name; its CMake and tools expect it.
+
+includes = [
+"config/renut_funcs.toml",
+"config/renut_hooks.toml",
+"overrides.toml",
+]
+
+# banjo-nx's optimised codegen keys that need no per-game audit (they change how the C++ is written, not what the
+# guest sees; banjo-nx's renut_config.toml carries the reasoning and the console measurements for each):
+cr_as_local = true
+ctr_as_local = true
+xer_as_local = true
+reserved_as_local = true
+skip_msr = true
+dform_disp_split = true
+fctiwz_inline = true
+fcti_inline = true
+dcbt_prefetch = true
+rotate_word_shifts = true
+fp_compares_modeless = true
+fp_mode_lookahead = true
+fp_mode_lookahead_past_branch = true
+fp_copy_pairs = true
+fp_copy_forwarding = true
+div_inline = true
+fp_moves_modeless = true
+# Off until this game is audited (tools/read_before_write.py, tools/non_argument_audit.py): each is wrong for a
+# game that breaks its assumption.
+non_volatile_as_local = false
+elide_lr_stores = false
+non_argument_as_local = false
+
+# Lua 5.0.2's error handling uses them. setjmp stores f14-f31 and r13-r31 at r3 (after a look at a hook pointer, 0x82895324);
+# longjmp loads them back and returns r4, or 1 for 0 (read in the image, 2026-12-27).
+setjmp_address = 0x8256B690
+longjmp_address = 0x8256B570
+
+project_name = "renut"
+file_path = "assets/default.xex"
+out_directory_path = "generated"
+
+[functions]

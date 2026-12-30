@@ -1,0 +1,60 @@
+@font-face { font-family: "IBM Plex Mono"; src: url(fonts/plex-mono-400.woff2); font-weight: 400; }
+@font-face { font-family: "IBM Plex Mono"; src: url(fonts/plex-mono-500.woff2); font-weight: 500; }
+@font-face { font-family: Barlow; src: url(fonts/barlow-400.woff2); font-weight: 400; }
+@font-face { font-family: Barlow; src: url(fonts/barlow-600.woff2); font-weight: 600; }
+/* The colours of the port's Pacific chart menu. */
+:root { color-scheme: light; --paper: #dccda6; --sheet: #eadfc0; --ink: #25251f; --soft: #51493a; --line: #8a7750; --land: #c6b17e; --red: #a3291d;
+  --mono: "IBM Plex Mono", ui-monospace, monospace; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 Barlow, system-ui, sans-serif; }
+header, main, footer { max-width: 1240px; margin: 0 auto; padding: 0 max(16px, 4vw); }
+header { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 24px 48px; align-items: center; padding-block: 36px 28px; }
+h1 { margin: 0 0 16px; font: 500 clamp(30px, 3.4vw, 44px)/1.12 var(--mono); letter-spacing: -.02em; text-wrap: balance; }
+p { margin: 0 0 14px; max-width: 62ch; }
+.needs { color: var(--soft); margin: 0; }
+#chart { display: block; width: 100%; background: var(--sheet); border: 1.5px solid var(--ink); }
+#frame rect { fill: var(--ink); } #frame path { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+#chart text { font: 17px var(--mono); fill: var(--soft); }
+#chart .place { font-size: 21px; font-weight: 500; fill: var(--ink); }
+#grid path { stroke: var(--line); stroke-width: 1; opacity: .45; }
+#isles circle { fill: var(--land); stroke: var(--line); stroke-width: 1.5; }
+#course, #sailed { fill: none; stroke: var(--red); stroke-width: 3; }
+#course { stroke-dasharray: 11 9; opacity: .7; }
+#marks circle { fill: var(--sheet); stroke: var(--red); stroke-width: 3; }
+#marks .past { fill: var(--red); }
+main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1.5px solid var(--ink); }
+main > .error { grid-column: 1 / -1; max-width: none; margin: 20px 0 0; }
+.step { padding: 30px 36px 34px 0; border-bottom: 1.5px solid var(--line); }
+.step:nth-of-type(even) { padding: 30px 0 34px 36px; border-left: 1.5px solid var(--line); }
+.extra { padding: 26px 36px 30px 0; border-bottom: 1.5px solid var(--line); }
+.extra + .extra { padding: 26px 0 30px 36px; border-left: 1.5px solid var(--line); }
+#icon-found { display: flex; gap: 14px; align-items: center; } #icon-preview { flex: none; } #icon-found p { margin: 0; overflow-wrap: anywhere; }
+.hint { margin: 10px 0 0; font-size: 15px; } a { color: var(--red); }
+h2 { margin: 0 0 8px; font: 500 23px/1.25 var(--mono); }
+.step.locked h2, .step.locked p, .step.locked ol { color: var(--soft); }
+.step.active h2 { color: var(--red); }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.drop { display: block; width: 100%; padding: 26px 16px; background: var(--sheet); border: 2px dashed var(--line); font: 500 16px var(--mono); }
+.step.active .drop { border-color: var(--red); }
+.drop:hover:enabled, .drop.over { background: #f4ecd4; }
+button:disabled { cursor: not-allowed; opacity: .6; }
+.found { padding: 12px 14px; background: var(--sheet); border: 1.5px solid var(--ink); margin: 0; }
+.found b { font-weight: 600; } .found span { color: var(--soft); }
+.link { background: none; border: 0; padding: 10px 6px; color: var(--red); text-decoration: underline; }
+.error { margin: 12px 0 0; padding: 10px 14px; background: var(--red); color: #fff; }
+.go { min-height: 46px; padding: 9px 22px; margin: 0 8px 10px 0; background: var(--red); color: #fff; border: 2px solid var(--red); font: 500 17px var(--mono); }
+.go.second { background: none; color: var(--red); }
+#tasks { list-style: none; padding: 0; margin: 0 0 14px; }
+#tasks li { padding: 5px 0; color: var(--soft); } #tasks .done { text-decoration: line-through; } #tasks .now { color: var(--ink); font-weight: 600; }
+.scale { height: 18px; border: 1.5px solid var(--ink); background: repeating-linear-gradient(90deg, var(--line) 0 1px, var(--sheet) 1px 5%); }
+.scale i { display: block; height: 100%; width: 0; background: var(--red); }
+ol { margin: 8px 0 0; padding-left: 1.3em; max-width: 62ch; } li { margin-bottom: 5px; }
+code { font: .92em var(--mono); }
+footer { padding-block: 26px 44px; font-size: 14.5px; color: var(--soft); }
+@media (max-width: 820px) {
+  header, main { grid-template-columns: minmax(0, 1fr); }
+  .step, .step:nth-of-type(even), .extra, .extra + .extra { padding: 26px 0 30px; border-left: 0; }
+  #chart text { font-size: 24px; } #chart .place { font-size: 30px; }
+}

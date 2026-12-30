@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Midway-NX installer</title>
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <div class="intro">
+    <h1>Battlestations: Midway for the Nintendo Switch</h1>
+    <p>Make the Switch version from your own copy of the Xbox 360 game, right here in your browser. Your files stay on
+      your computer: nothing is uploaded.</p>
+    <p class="needs">You need your disc image, its title update 1, and Chrome or Edge on a computer.</p>
+  </div>
+  <svg id="chart" viewBox="-16 -16 1072 532" role="img" aria-label="Chart of the course from Pearl Harbor to Midway. The ship moves on with each finished step.">
+    <g id="grid"></g><g id="frame"></g><g id="isles"></g>
+    <path id="course"/><path id="sailed"/>
+    <g id="marks"></g>
+    <image id="ship" href="enterprise.svg" width="210" height="38.5"/>
+  </svg>
+</header>
+<main>
+  <p class="error" id="browser" hidden>This page needs Chrome or Edge on a computer: it saves large files with a feature other browsers don't have.</p>
+
+  <section class="step" id="s1">
+    <h2>Your copy of the game</h2>
+    <p>Pick your disc image (<code>.iso</code>). The page checks that it is the version the port is made for.</p>
+    <button class="drop" id="disc-drop">Drop your disc image here, or click to pick it</button>
+    <p class="found" id="disc-found" hidden><b>Battlestations: Midway</b> <span id="disc-note"></span> <button class="link" id="disc-change">change</button></p>
+    <p class="error" id="disc-error" role="alert" hidden></p>
+    <input type="file" id="disc-input" accept=".iso" hidden>
+  </section>
+
+  <section class="step" id="s2">
+    <h2>Its title update</h2>
+    <p>Pick title update 1. Your Xbox 360 keeps the file it downloaded in its storage, under the game's title ID,
+      <code>534307D9</code>.</p>
+    <button class="drop" id="tu-drop">Drop the title update here, or click to pick it</button>
+    <p class="found" id="tu-found" hidden><b>Title update 1</b> <span id="tu-note"></span> <button class="link" id="tu-change">change</button></p>
+    <p class="error" id="tu-error" role="alert" hidden></p>
+    <input type="file" id="tu-input" hidden>
+  </section>
+
+  <div class="extra">
+    <h2>Downloadable content (optional)</h2>
+    <p>If you have the Iowa Mission Pack, add it here as your Xbox 360 stores it. You can still do this while the build runs.</p>
+    <button class="drop" id="dlc-drop">Drop the Iowa Mission Pack here, or click to pick it</button>
+    <p class="found" id="dlc-found" hidden><b id="dlc-title"></b> <span id="dlc-note"></span> <button class="link" id="dlc-change">change</button><button class="link" id="dlc-remove">remove</button><br>
+      <span>In the game, turn it on under Downloadable Content, then pick Apply and Save Changes.</span></p>
+    <p class="error" id="dlc-error" role="alert" hidden></p>
+    <input type="file" id="dlc-input" hidden>
+  </div>
+
+  <div class="extra">
+    <h2>Menu icon (optional)</h2>
+    <p>Pick your own picture for the Switch's menu. A square one of 256×256 or larger looks best. Without it you get the small icon from your game.</p>
+    <button class="drop" id="icon-drop">Drop a picture here, or click to pick it</button>
+    <div class="found" id="icon-found" hidden><img id="icon-preview" alt="Your menu icon" width="72" height="72"><p><b id="icon-title"></b>
+      <span id="icon-note"></span> <button class="link" id="icon-change">change</button><button class="link" id="icon-remove">remove</button></p></div>
+    <p class="hint"><a href="https://www.steamgriddb.com/search/icons?term=battlestations+midway" target="_blank" rel="noopener noreferrer">Get a cool icon on SteamGridDB</a></p>
+    <p class="error" id="icon-error" role="alert" hidden></p>
+    <input type="file" id="icon-input" accept="image/png,image/jpeg,image/webp,.ico" hidden>
+  </div>
+
+  <section class="step" id="s3">
+    <h2>Build it</h2>
+    <p>Your browser turns the game's Xbox 360 code into code for the Switch, makes its shaders and puts them together with
+      the port. Keep this tab open meanwhile.</p>
+    <p id="build-state"></p>
+    <p class="error" id="build-error" role="alert" hidden></p>
+    <button class="go" id="build-start" disabled>Start building</button>
+    <div id="build-progress" hidden>
+      <ul id="tasks"></ul>
+      <div class="scale" role="progressbar" aria-label="Build progress" aria-valuemin="0" aria-valuemax="100"><i id="bar"></i></div>
+      <p><span id="build-note"></span> <button class="link" id="build-cancel">cancel</button></p>
+    </div>
+    <p class="found" id="build-found" hidden><b id="build-title">Built</b> <span>· midway-nx.nro and its shaders</span></p>
+  </section>
+
+  <section class="step" id="s4">
+    <h2>Put it on your SD card</h2>
+    <p>Write the files straight to the card, or save a zip to copy over later. Either way it is about <span id="size">5 GB</span>.</p>
+    <button class="go" id="write-sd" disabled>Write to SD card</button>
+    <button class="go second" id="write-zip" disabled>Save as zip</button>
+    <p class="error" id="write-error" role="alert" hidden></p>
+    <div id="write-progress" hidden>
+      <div class="scale"><i id="write-bar"></i></div>
+      <p id="write-note"></p>
+    </div>
+    <ol>
+      <li>If you saved a zip, unzip it and copy its <code>switch</code> folder to the root of the card.</li>
+      <li>On the Switch, hold <b>R</b> while you start any installed game, so the homebrew menu gets the game's full memory. The album doesn't give enough.</li>
+      <li>Pick Battlestations: Midway.</li>
+    </ol>
+  </section>
+</main>
+<footer>A fan project, not made or endorsed by the game's owners, Nintendo or Microsoft. Battlestations: Midway is a trademark
+  of its owner. The port is free software under the GPL-3.0. This site contains nothing from the game, and nothing you pick
+  is uploaded.</footer>
+</body>
+</html>

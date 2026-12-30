@@ -1,0 +1,8 @@
+# midway-nx: named functions and boundaries of Battlestations: Midway, each with its evidence.
+[functions]
+# First code generation (2026-12-27, Title Update #1): four "target not in any function". Each is reached only by a tail
+# jump, follows an unconditional branch, and reads only argument registers on entry (read in the image).
+"0x825812C8" = { }  # from 0x8254E4C8: li r7,0, then tail-jumps to 0x82580D30
+"0x8257FDE8" = { }  # from 0x8254E244: li r8,0, then tail-jumps to 0x8257FBD0
+"0x82235918" = { }  # from 0x8222768C: virtual call through slot 0x28 of r3's table, after the bctr at 0x82235914
+"0x821C91D0" = { }  # from 0x821C921C (a this-adjusting thunk): loads its arguments, then tail-jumps to 0x820CB1A0

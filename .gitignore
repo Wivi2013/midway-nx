@@ -1,0 +1,46 @@
+# Game-derived content: never commit
+assets/
+app/assets/
+app/generated/*
+!app/generated/rexglue.cmake
+app/out/
+out/
+*.xex
+*.iso
+logs/
+# Build/temp
+*.log
+__pycache__/
+
+# 2026-10-19 (the private GitHub upload): built and game-derived files outside out/ and app/out/
+# The NRO holds the recompiled game code; shader libraries, pipeline caches and lists, DKSH caches, shader microcode
+# dumps and the game file index are made from the game's data.
+*.nro
+*.nso
+*.nacp
+*.elf
+*.mesp
+*.mesp.idx
+*.dksh
+*.ucode
+*.rgba
+*.mp4
+*.zip
+deko3d_shaders*.bin
+pipeline_list*.bin
+vfs_index*.bin
+# The profile (GCC's counts of a run of the game)
+pgo/
+pgo-inplace/
+*.gcda
+*.stream
+
+# This port: the player's game copy and working files
+/game/
+/work/
+/app/assets
+*.xexp
+Lossless.dll
+
+# Upstream projects' sample programs
+*.exe
