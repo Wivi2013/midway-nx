@@ -6,7 +6,7 @@ There is no emulation here. None, zilch, nada. It is pure PowerPC code translate
 recompiled to run specifically on the Switch, and it does not need any kind of overclocking.
 
 > [!NOTE]
-> You need your own Xbox 360 copy of the game. I don't want to wake up with the USS Enterprise's planes buzzing around my home .
+> You need your own Xbox 360 copy of the game. I don't want to wake up with the USS Enterprise's planes buzzing around my home.
 
 ## How to install
 
