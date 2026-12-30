@@ -489,9 +489,9 @@ build 16: 21-28 over its last stretch).
 - `.github/workflows/installer-page.yml` runs `tools/payload/publish_pages.py` on a push that touches the page, on a published release, or by hand. It takes
   `midway-payload.zip` from the newest release and `midway-toolchain.zip` from the release tagged `toolchain-<id named in the payload>`. Pages source: GitHub Actions.
 - The toolchain release goes up first: the payload's release starts the page, and the page needs both. A new payload with the same toolchain needs only its own release.
-- The toolchain is built on this PC and uploaded by hand: Gracemeria's `toolchain.yml` was not copied (its `tools/toolchain` is not in this repo).
+- The toolchain is built on this PC (`tools/toolchain`) and uploaded by hand: Gracemeria's `toolchain.yml` was not copied.
 - Dry run with the real payload and toolchain: the same files as the locally staged site.
-- The whole build in the browser from the disc and the update: about 13 minutes on a 16-thread PC, of which 10 are code generation and shaders and 3 compiling.
+- The whole build in the browser from the disc and the update: about 13 minutes on a 16-thread PC, of which 10 are code generation and shaders and 3 compiling (7 since 1.0.1, below).
 
 ## The release build on the console (2026-12-30)
 
@@ -506,3 +506,19 @@ build 16: 21-28 over its last stretch).
 - It holds no shaders of its own. The mission needed 19 shader variants the prepared list lacks (89 ms each on the PC): drops to 13 fps while they compile. Any mission
   outside the training run may do the same the first time; its `pipeline_list.bin` can extend `tools/payload/deko3d_variants_prepare.txt`.
 - Seen: the P-38 part and the map. Not seen: the Iowa herself (phase 3, after the airfields), the Sibuyan map.
+
+## The installer's passes on every core (2026-12-30; the user: it runs on one core and is terribly slow)
+
+- Of the 611 s of "Preparing it for the Switch", 14 passes that need the whole program (who calls whom) took about 575 s, one after the other in one Python.
+- `tools/ranks.py`: such a pass runs in every helper at once, each with its share of the shards and copies; `gather()` gives all of them what each found. The
+  passes in `RANKED` (`tools/pass_groups.py`) do this only in the browser (`installer/build/localize.js`); `post_codegen.py` on the PC runs them as before.
+  With one share `gather(x)` is `[x]`.
+- All 84 passes are now one run in the helpers, without going back to the whole tree between them. Reading the port's sources for hooks (11 s, in three passes) is
+  shared out and kept (`ranks.kept`).
+- Every share must make the same `gather()` calls in the same order: a call inside a condition that differs between shares stops the build ("the shares are in
+  different steps"). A pass that reads a file of another share does not belong in `RANKED` without an exchange (`Index.share` in `localize_native.py`).
+- Checked: every converted pass alone, and all of them together, against the unchanged ones: the same files byte for byte.
+- The whole build in the browser on the same 16-thread PC (8 helpers): 438 s instead of 827 s; "Preparing" 222 s instead of 611 s, compiling 200 s as before. The
+  finished NRO differs from 1.0.0's in one byte, the version. A computer with fewer threads or less memory gets fewer helpers and gains less.
+- The page works with a payload from before this (1.0.0) as well: then as slow as it was.
+- The icon box (a picture of one's own for the console's menu) is `installer/icon.js`; the picture replaces the one in the finished NRO.

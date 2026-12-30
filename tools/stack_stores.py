@@ -59,12 +59,14 @@ def analyse(gen, image):
     """{function address: {instruction index of an SD store}} and the number of functions with an SD argument."""
     import dead_ctx_defs as dcd
     import leaf_dead_stores as lds
+    import ranks
     import reg_liveness as rl
     rl._ns['MID_ASM_HOOKS'] = lds.load_mid_asm_hooks(gen)
     named = dcd.named_functions(gen)
     hooked_named = dcd.hooked_names(set(named))
     bodies = dcd.all_functions(gen, named)
-    taken = lds.address_taken(gen, image, set(bodies), bodies)
+    starts = ranks.union(bodies)
+    taken = lds.address_taken(gen, image, starts, bodies)
     parsed, insns = {}, {}
     for addr, (_, lines) in bodies.items():
         nodes = rl.parse_function(lines)
@@ -84,7 +86,9 @@ def analyse(gen, image):
                 sites[node.call[0]].append((addr, k, node.call[1]))
             for t, kn in node.extra:
                 sites[t].append((addr, k, kn))
-    eligible = {a for a in parsed if a not in taken and sites.get(a) and all(kn for _, _, kn in sites[a])}
+    called = ranks.union(sites)
+    unknown = ranks.union(g for g, at in sites.items() if not all(kn for _, _, kn in at))
+    eligible = {a for a in starts if a not in taken and a in called and a not in unknown}
     callees = collections.defaultdict(set)
     for g in eligible:
         for caller, _, _ in sites[g]:
@@ -163,15 +167,16 @@ def analyse(gen, image):
         new = {}
         for g in eligible:
             m = ARGS
-            for caller, k, _ in sites[g]:
+            for caller, k, _ in sites.get(g, ()):
                 st = states[caller][k] if k < len(states[caller]) else None
                 m &= st if st is not None else 0
             new[g] = m & ARGS
+        new = ranks.merged_with(int.__and__, new)
         changed_fns = {g for g in eligible if new[g] != sdarg[g]}
         if not changed_fns:
             break
         sdarg = new
-        work = changed_fns  # a function's flow depends only on its own SD arguments
+        work = changed_fns & set(parsed)  # a function's flow depends only on its own SD arguments
     marks = {}
     for addr, ins in insns.items():
         st = states.get(addr) or []

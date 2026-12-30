@@ -31,6 +31,14 @@ stack_forward stack_vectors store_cards tail_calls unhooked_d3d_check vec_bytesw
 vec_cvt_fixed vec_dcbz_zva vec_dp_merge vec_lane_index vec_lvlx_splat vec_prefetch_line vec_shift_whole
 vec_unaligned_loads vec_unaligned_stores vmx_float_macros vperm_one_source vsel_neon vupkd3d_neon
 '''.split())
+# These need the whole program, and exchange what the others need to know (tools/ranks.py). They run on shares only where the
+# shares can talk to each other: in the browser installer (Groups.ranked; installer/build/localize.js).
+RANKED = frozenset(name + '.py' for name in '''
+call_reloads codegen_batch8 dead_ctx_defs flush_mode_flow fp_env_files gen_card_runs hand_live_out inline_leaves
+inline_memcalls leaf_dead_stores localize_native lr_preserve midway_thread_state pack2101010_neon pgo_cold_copies
+r1_preserve reg_liveness ssasr_copy_rewrites ssasr_memo_census ssasr_native_gen ssasr_native_reloads stack_stores
+tiny_calls
+'''.split())
 SHARED_OUT = re.compile(r'^(?:\w+_recomp\.\d+\.cpp|hot/n_[0-9A-F]{8}\.(?:h|blocks\.json))$')
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 
@@ -97,6 +105,8 @@ def shares(files, count):
 
 
 class Groups:
+    ranked = False
+
     def __init__(self, root, gen, jobs):
         self.root, self.gen, self.jobs = root, os.path.abspath(gen), jobs
         self.held = []
@@ -105,7 +115,7 @@ class Groups:
     def run(self, script, *args):
         name = os.path.basename(script)
         on_tree = any(os.path.abspath(a).startswith(self.gen) for a in args if not a.startswith('--'))
-        if self.jobs > 1 and name in SPLIT and on_tree:
+        if self.jobs > 1 and (name in SPLIT and on_tree or self.ranked and name in RANKED):
             self.held.append([script, *args])
             return
         self.flush()

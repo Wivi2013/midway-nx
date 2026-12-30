@@ -34,6 +34,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import leaf_dead_stores as lds  # noqa: E402
+import ranks  # noqa: E402
 
 ASSIGN = re.compile(r'^ctx\.([rf]\d+)\.(u64|s64|u32|s32|f64|u8|s8|u16|s16)\s*=\s*(.+);$')
 LR_READ = re.compile(r'^REX_LR_READ\(ctx\.(r\d+)\);$')
@@ -80,8 +81,8 @@ def hooked_names(names):
     roots = [os.path.join(lds.ROOT, 'app', 'src'), os.path.join(lds.ROOT, 'sdk', 'src'),
              os.path.join(lds.ROOT, 'sdk', 'include')]
     for root in roots:
-        for d, _, fs in os.walk(root):
-            for f in fs:
+        for d, f in ranks.mine([(d, f) for d, _, fs in os.walk(root) for f in fs]):
+            if True:
                 if not f.endswith(('.cpp', '.h', '.hpp', '.inc', '.c')):
                     continue
                 try:
@@ -89,7 +90,7 @@ def hooked_names(names):
                 except OSError:
                     continue
                 found |= names & set(re.findall(r'\b[A-Za-z_]\w*\b', text))
-    return found
+    return ranks.union(found)
 
 
 def all_functions(gen, named):
@@ -201,7 +202,7 @@ def analysis(gen, image, abi_indirect=False):
     named = named_functions(gen)
     hooked = hooked_names(set(named))
     bodies = all_functions(gen, named)
-    starts = set(bodies)
+    starts = ranks.union(bodies)
     taken = lds.address_taken(gen, image, starts, bodies)
     # A named function the sources name by its address (a toml hook, a native) is hooked as well.
     hooked |= {name for name, addr in named.items()
@@ -231,7 +232,8 @@ def analysis(gen, image, abi_indirect=False):
             local |= node.use & state
             if node.call:
                 calls.append((node.call, state))
-        summary[addr] = (local, calls)
+        summary[addr] = (local, list(dict.fromkeys(calls)))
+    summary = ranks.merged(summary)
     ue = {addr: s[0] for addr, s in summary.items()}
     callers_of = collections.defaultdict(set)
     for addr, (_, calls) in summary.items():
@@ -278,22 +280,24 @@ def analysis(gen, image, abi_indirect=False):
                     out_a |= live_a[s]
                     out_t |= live_t[s]
                 sites[callee].append((addr, out_a, out_t))
+    sites = ranks.merged_with(list.__add__, sites)
+    tails = ranks.merged_with(set.union, tails)
+    direct = collections.Counter(ranks.merged_with(int.__add__, direct))
+    thunks = ranks.union(addr for addr, nodes in parsed.items() if len(nodes) == 4 and nodes[3].tail)
     live_out = {}
-    for addr, nodes in parsed.items():
+    for addr in starts:
         if addr in taken:
             # A guest function pointer (a data word, a lis pair) is called by guest code that cannot know it; the
             # entry point and an address the port's sources name (host code, hooks, natives) keep everything.
             pointer_only = taken[addr] <= {'data word', 'lis pair'}
             live_out[addr] = ABI_OUT if abi_indirect and pointer_only else ALL
         elif not direct[addr]:
-            thunk = len(nodes) == 4 and nodes[3].tail
-            live_out[addr] = 0 if thunk else ALL
+            live_out[addr] = 0 if addr in thunks else ALL
         else:
             live_out[addr] = 0
-    for nodes in parsed.values():
-        for node in nodes:
-            if node.call and not node.call[1] and node.call[0] in live_out:
-                live_out[node.call[0]] = ALL
+    for callee in ranks.union(node.call[0] for nodes in parsed.values() for node in nodes if node.call and not node.call[1]):
+        if callee in live_out:
+            live_out[callee] = ALL
     callees_of = collections.defaultdict(set)
     for callee, lst in sites.items():
         for caller, _, _ in lst:
@@ -305,7 +309,7 @@ def analysis(gen, image, abi_indirect=False):
         # A function both taken and called directly also gets what its direct callers need (the fixed point below);
         # one that is called through a hook keeps everything.
         pass
-    work = set(addr for addr in parsed if live_out[addr] != ALL)
+    work = set(addr for addr in starts if live_out[addr] != ALL)
     while work:
         addr = work.pop()
         if live_out[addr] == ALL:
@@ -401,6 +405,8 @@ def main():
     ap.add_argument('--restore-only', action='store_true',
                     help='take an earlier run\'s rewrites back out and stop (the step switched off)')
     a = ap.parse_args()
+    import import_reads
+    import_reads.share_sources()
     if a.restore_only:
         print('dead_ctx_defs: off (experimental): %d files restored to their statements' % restore(a.gen))
         return

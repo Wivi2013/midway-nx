@@ -26,6 +26,8 @@ import os
 import re
 import sys
 
+import ranks
+
 SET_R5 = re.compile(r'^\t(?:ctx\.)?r5\.s64 = (-?\d+);$')
 WRITES_R5 = re.compile(r'(?:ctx\.|l_|ll_|\b)r5\.[su](?:64|32) =|REX_LOOP_(?:IN|OUT)\(ll_r5|\(ctx, base\)|'
                        r'REX_CALL_INDIRECT|ppc_trap|REX_PROMOTED|\bctx\.r5 =')
@@ -118,7 +120,7 @@ def find_by_signature(gen):
                         found['memcpy'].add('%08X' % addr)
                     elif seq == SIG_MEMSET:
                         found['memset'].add('%08X' % addr)
-    return found['memcpy'], found['memset']
+    return ranks.union(found['memcpy']), ranks.union(found['memset'])
 
 
 def main():

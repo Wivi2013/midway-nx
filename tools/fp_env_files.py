@@ -22,6 +22,8 @@ import os
 import re
 import sys
 
+import ranks
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, 'app')
 GEN = os.path.join(APP, 'generated')
@@ -40,10 +42,12 @@ def scan(gen):
         if re.fullmatch(r'\w+_recomp\.\d+\.cpp', name) and has_write(  # port 186: any project's
             os.path.join(gen, name)):
             files.append('generated/' + name)
+    files = sorted(ranks.union(files))
     hot = os.path.join(gen, 'hot')
     if os.path.isdir(hot):
         writers = {n for n in os.listdir(hot) if n.startswith('n_') and n.endswith('.h') and
                    has_write(os.path.join(hot, n))}
+        writers = ranks.union(writers)
         for name in sorted(os.listdir(hot)):
             if not name.endswith('.inc'):
                 continue

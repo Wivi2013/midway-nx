@@ -39,6 +39,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import leaf_dead_stores as lds  # noqa: E402
 import dead_ctx_defs as dcd  # noqa: E402
+import ranks  # noqa: E402
 
 DFORM = re.compile(r'^(-?\d+)\((r\d+)\)$')
 ASSIGN = re.compile(r'^(?:REX_DEAD_DEF\()?((?:ctx\.)?[rf]\d+)\.(?:u64|s64|u32|s32|u8|u16|s8|s16|f64)\s*=')
@@ -262,10 +263,22 @@ def main():
             for t, _ in getattr(nd, 'extra', ()):
                 callers[t].add(addr)
 
+    starts = ranks.union(parsed)
+
     def fixpoint(assume):
-        pres = set(parsed)
+        pres = set(starts)
         work = set(parsed)
-        while work:
+        told = set()
+        while True:
+            if not work:    # this share is done until another one's result changes
+                news = set(parsed) - pres - told
+                told |= news
+                for addr in ranks.union(news) - set(parsed):
+                    pres.discard(addr)
+                    work |= callers.get(addr, set())
+                if not ranks.union([ranks.rank()] if work else []):
+                    break
+                continue
             addr = work.pop()
             if addr not in pres:
                 continue
@@ -277,14 +290,14 @@ def main():
 
     pres = fixpoint(a.assume_indirect)
     if a.assume_indirect and a.validate_indirect:
-        taken = lds.address_taken(a.gen, a.validate_indirect, set(bodies), bodies)
+        taken = lds.address_taken(a.gen, a.validate_indirect, starts, bodies)
         hooked_bodies = set()
         for nodes, _, _ in parsed.values():
             for nd in nodes:
                 for t, kn in ((nd.call,) if nd.call else ()) + tuple(getattr(nd, 'extra', ())):
-                    if not kn and t in parsed:
+                    if not kn and t in starts:
                         hooked_bodies.add(t)
-        need = (set(taken) | hooked_bodies) & set(parsed)
+        need = (set(taken) | ranks.union(hooked_bodies)) & starts
         bad = sorted(need - pres)
         if bad:
             print('lr_preserve: %d functions reached through a pointer or a hook do not preserve ctx.lr (%s%s): the '
@@ -306,8 +319,8 @@ def main():
         if u:
             unproven[nm] = u
             nu += len(u)
-    json.dump({'preserving': sorted(names.get(x, 'sub_%08X' % x) for x in pres), 'proven_sites': proven,
-               'unproven_sites': unproven, 'plain_writers': plain}, open(os.path.join(a.out, 'lr_preserve.json'), 'w'))
+    json.dump({'preserving': sorted(names.get(x, 'sub_%08X' % x) for x in pres), 'proven_sites': ranks.merged(proven),
+               'unproven_sites': ranks.merged(unproven), 'plain_writers': sum(ranks.gather(plain), [])}, open(os.path.join(a.out, 'lr_preserve.json'), 'w'))
     print('lr_preserve: %d functions, %d preserve ctx.lr; REX_LR_WRITE sites proven %d, not %d; %d functions with a '
           'plain ctx.lr = register write' % (len(parsed), len(pres), np, nu, len(plain)))
     if a.rewrite:

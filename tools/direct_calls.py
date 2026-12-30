@@ -26,6 +26,8 @@ import os
 import re
 import sys
 
+import ranks
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # repository root
 APP = os.path.join(ROOT, 'app')
 GEN = os.path.join(APP, 'generated')
@@ -71,7 +73,7 @@ def hooked(gen=GEN):
         else:
             paths = [os.path.join(d, f) for d, _, fs in os.walk(root) for f in fs
                      if not f.endswith(('.a', '.obj', '.o', '.png', '.jpg', '.bin', '_all.inc', '_all.inc'))]
-        for path in paths:
+        for path in ranks.mine(paths):
             # Port 800's fix (2026-12-17): app/src/cpu/hot/banjo_hot_opt.inc gives roots compiler options by declaring them; it
             # hooks and calls nothing. Read as hooks, its 267 names kept the job roots' calls weak and out of the copies (243 of
             # Beautiful Katamari's copies gone at the next regeneration). RENUT_HOT_OPT_NAMED=1: read, as before the fix.
@@ -93,7 +95,7 @@ def hooked(gen=GEN):
                 text = re.sub(r'non_argument_as_local_keep\s*=\s*\[.*?\]', ' ', text, flags=re.S)
             for m in re.findall(addr_re, text):
                 names.add('sub_' + m.upper())
-    return names
+    return ranks.union(names)
 
 
 def main():

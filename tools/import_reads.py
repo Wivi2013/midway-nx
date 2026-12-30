@@ -19,6 +19,8 @@ import argparse
 import os
 import re
 
+import ranks
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCES = ('sdk/src', 'app/src')
 EXPORT = re.compile(r'^\s*(?:REX_EXPORT|REX_HOOK|XBOXKRNL_EXPORT|XAM_EXPORT)\(\s*(__imp__\w+)\s*,\s*([\w:]+)\s*\)', re.M)
@@ -144,6 +146,32 @@ def read_texts(root):
     return texts
 
 
+def parsed_sources(root):
+    """(the sources' texts by path, entry_signatures and context_functions of them)."""
+    def make():
+        texts = read_texts(root)
+        return texts, entry_signatures(texts.values()), context_functions(texts.values())
+    return ranks.kept('import_reads ' + root, make)
+
+
+def share_sources(root=ROOT):
+    """parsed_sources read by all shares together (each a part of the files). Called where every share passes."""
+    def make():
+        texts, sigs, funcs = read_texts(root), {}, {}
+        paths = ranks.mine(list(texts))
+        found = ranks.gather([(entry_signatures([texts[p]]), context_functions([texts[p]])) for p in paths])
+        order = {p: k for k, p in enumerate(sorted(texts))}
+        for p in texts:     # (in the order one process finds them)
+            one = found[order[p] % ranks.size()][order[p] // ranks.size()]
+            for all_, part in zip((sigs, funcs), one):
+                for name, items in part.items():
+                    all_.setdefault(name, []).extend(items)
+        return texts, sigs, funcs
+    if ranks.size() > 1:    # (its own name: a share that read them alone before must still take part)
+        sources = ranks.kept('shared import_reads ' + root, make)
+        ranks.kept('import_reads ' + root, lambda: sources)
+
+
 # Game-code idea 107: the hooks of guest functions (a call written `sub_X(ctx, base)`, which a hook may take).
 HOOK_FORM = re.compile(r'\b(\w+)\(\s*(sub_[0-9A-F]{8})\b')
 HOOK_FORMS_KNOWN = {'BANJO_RENUT_HOOK', 'BANJO_RENUT_HOOK_RAW', 'BANJO_RENUT_HOOK_SHARED', 'BANJO_RENUT_HOOK_RAW_SHARED',
@@ -164,9 +192,7 @@ def hook_reads(root=ROOT):
     - the UNHOOKED forms and the YIELD macros hook nothing.
     None: another form names the address with it as its first argument (a hook this does not read), a body handing ctx
     on unseen, a typed function whose parameters are not known."""
-    texts = read_texts(root)
-    sigs = entry_signatures(texts.values())
-    ctx_funcs = context_functions(texts.values())
+    texts, sigs, ctx_funcs = parsed_sources(root)
     shared = {}   # address -> Renut's side's reads (the SHARED forms), None when unknown
     hooks = {}    # address -> [(regs or None, guests)]
     unknown = set()
@@ -236,11 +262,10 @@ def hook_reads(root=ROOT):
 
 def import_reads(root=ROOT):
     """{import name: frozenset of register names its host code reads, or None (unknown)}."""
-    texts = list(read_texts(root).values())
-    sigs = entry_signatures(texts)
+    texts, sigs, ctx_funcs = parsed_sources(root)
+    texts = list(texts.values())
     ENTRY_SIGS.clear()
     ENTRY_SIGS.update(sigs)
-    ctx_funcs = context_functions(texts)
     found = {}
 
     def add(name, regs):

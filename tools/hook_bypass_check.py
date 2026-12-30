@@ -18,6 +18,8 @@ import os
 import re
 import sys
 
+import ranks
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # renut-ultimate (port 291's hardening): REX_FUNC(sub_X) and BANJO_RENUT_YIELD_SHARED(sub_X) define sub_X too
 # (app/src/me).
@@ -27,8 +29,8 @@ HOOK = re.compile(r'\b(?:REX_HOOK_RAW|REX_HOOK|REX_FUNC|BANJO_RENUT_HOOK(?:_RAW)
 
 def hooked(src):
     out = {}
-    for dirpath, _, files in os.walk(src):
-        for fn in files:
+    for dirpath, fn in ranks.mine([(d, f) for d, _, files in os.walk(src) for f in files]):
+        if True:
             if not fn.endswith(('.cpp', '.h', '.inc')):
                 continue
             # Port 800's fix (2026-12-17): app/src/cpu/hot/banjo_hot_opt.inc declares roots with REX_FUNC to give them compiler
@@ -58,7 +60,7 @@ def hooked(src):
                     continue
                 for m in HOOK.finditer(line):
                     out.setdefault(m.group(1).upper(), f'{os.path.relpath(path, ROOT)}:{i}')
-    return out
+    return ranks.merged(out)
 
 
 def main():

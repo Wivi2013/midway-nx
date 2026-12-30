@@ -69,6 +69,8 @@ import re
 import struct
 import sys
 
+import ranks
+
 ENABLE = 'ctx.fpscr.enableFlushMode();'
 DISABLE = 'ctx.fpscr.disableFlushMode();'
 KNOWN_ON = 'REX_FLUSH_KNOWN_ON();'
@@ -288,7 +290,7 @@ def addresses_in_image(path, wanted):
     table = pe + 24 + opt_size
     for i in range(sections):
         name, vsize, va = struct.unpack_from('<8sII', image, table + 40 * i)
-        if name.rstrip(b'\0') in (b'.pdata', b'.reloc'):
+        if ranks.rank() or name.rstrip(b'\0') in (b'.pdata', b'.reloc'):  # (one share reads the image)
             continue
         data = image[va:va + vsize]
         for shift in range(4):
@@ -304,8 +306,8 @@ def addresses_in_image(path, wanted):
 def addresses_in_text(folders, tomls):
     found = set()
     for folder in folders:
-        for d, _, names in os.walk(folder):
-            for name in names:
+        for d, name in ranks.mine([(d, name) for d, _, names in os.walk(folder) for name in names]):
+            if True:
                 if name.endswith(('.cpp', '.h', '.inc', '.hpp', '.c')):
                     text = open(os.path.join(d, name), encoding='utf-8', errors='ignore').read()
                     found.update(int(x, 16) for x in ADDRESS.findall(text))
@@ -313,7 +315,7 @@ def addresses_in_text(folders, tomls):
     # are in app/config next to renut_funcs.toml, the list of every function boundary, which must not be read.
     for entry in ([tomls] if isinstance(tomls, str) else (tomls or [])):
         paths = [entry] if os.path.isfile(entry) else             [os.path.join(entry, name) for name in os.listdir(entry)] if os.path.isdir(entry) else []
-        for path in paths:
+        for path in ranks.mine(paths):
             if path.endswith('.toml'):
                 text = open(path, encoding='utf-8', errors='ignore').read()
                 found.update(int(x, 16) for x in ADDRESS.findall(text))
@@ -426,6 +428,7 @@ def main():
     kept_functions = by_exit = 0
     if not a.no_calls:
         # "keeps": the largest set of mode-free functions closed under direct calls.
+        plain = ranks.merged(plain)
         keeps = set(plain)
         changed = True
         while changed:
@@ -437,7 +440,7 @@ def main():
         kept_functions = len(keeps)
         summaries = {name: KEEP for name in keeps}
         # Exit modes of the functions with flush-mode statements, from "unknown" up to a fixed point.
-        for _ in range(12):
+        for _ in range(12 if ranks.size() == 1 else 60):  # (with shares a round sees the others' results of the one before)
             changed = False
             for name, (_, _, flow) in with_mode.items():
                 if not flow.ok:
@@ -446,6 +449,10 @@ def main():
                 if exit_state != summaries.get(name, UNKNOWN):
                     summaries[name] = exit_state
                     changed = True
+            if ranks.size() > 1:
+                for part in ranks.gather({name: summaries[name] for name in with_mode if name in summaries}):
+                    summaries.update(part)
+                changed = any(ranks.gather(changed))
             if not changed:
                 break
         by_exit = sum(1 for name in with_mode if summaries.get(name, UNKNOWN) != UNKNOWN)
@@ -454,10 +461,11 @@ def main():
     entry = {}
     entry_known = 0
     if a.image and summaries is not None:
-        address_of = {int(name[4:], 16): name for name in defined if re.match(r'sub_[0-9A-F]{8}$', name)}
+        address_of = {int(name[4:], 16): name for name in ranks.union(defined) if re.match(r'sub_[0-9A-F]{8}$', name)}
         wanted = set(address_of)
         taken = addresses_in_image(a.image, wanted) | (built & wanted) | \
             (addresses_in_text(a.sources, a.tomls) & wanted)
+        taken = ranks.union(taken)
         eligible = {address_of[x] for x in wanted - taken}
         flows = {name: flow for name, (_, _, flow) in with_mode.items()}
         flows.update(callers)
@@ -476,11 +484,12 @@ def main():
                     if mode == ENTRY or mode == KEEP:
                         mode = UNKNOWN
                     seen[callee] = meet(seen.get(callee, TOP), mode)
+            seen = ranks.merged_with(meet, seen)
             # A caller that is not in `flows` has no direct call; a function nobody calls directly stays unknown.
             new = {name: mode for name, mode in seen.items() if name in eligible and mode in (ON, OFF)}
             dirty = {name for name in flows if new.get(name, UNKNOWN) != entry.get(name, UNKNOWN)}
             entry = new
-            if not dirty:
+            if not any(ranks.gather(bool(dirty))):
                 break
         entry_known = len(entry)
 

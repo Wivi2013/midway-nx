@@ -466,7 +466,9 @@ def main():
         # cpu_aggressive B: the XAudio limiter's copy computes log10 only where the dB value is read (the recompiled
         # original stays as it is: the hook's guard compares the two). Switch back: BANJO_HOT_LAZY_LOG10=OFF
         # (-DBANJO_LAZY_LOG10_ON=0) or the key banjo_cpu_native_sub_82B6A678.
-        finish()
+        if any('82B6A678' in open(os.path.join(APP, 'src', 'cpu', 'hot', name), encoding='utf-8').read()
+               for name in ('localized.txt', 'localized_bulk.txt')):
+            finish()
         if os.path.isfile(os.path.join(gen, 'hot', 'n_82B6A678.h')):
             run(tool('limiter_lazy_log10.py'), '--hot', os.path.join(gen, 'hot'))
         # renut-ultimate (2026-12-09, game-code idea 25): the copies the PGO run (pgo-inplace/) never entered stay out
@@ -474,8 +476,7 @@ def main():
         run(tool('pgo_cold_copies.py'), '--gen', gen)
     # cpu_aggressive C: the script interpreters' jump-table dispatch threaded into each handler (computed gotos, GCC
     # cross-jumping off for these functions only). Switch back: REX_SWITCH_THREAD_OFF / REX_SWITCH_GOTO_OFF.
-    finish()
-    init_cpp = gen_file(gen, 'init.cpp')
+    init_cpp = gen_file(gen, 'init.cpp')  # (no step changes its table of functions)
     init_text = open(init_cpp, encoding='utf-8', errors='ignore').read() if os.path.isfile(init_cpp) else ''
     if 'sub_8299D480' in init_text:
         run(tool('switch_goto.py'), '--gen', gen, '--thread', '--only',
@@ -521,8 +522,10 @@ def main():
     passes = {}
     if not scratch and not module_run and os.environ.get('STREET12_MODULE_PASSES', '1') != '0':
         passes = module_passes()
-    finish()
-    for folder in module_folders(gen, scratch):
+    modules = module_folders(gen, scratch)
+    if modules:
+        finish()
+    for folder in modules:
         known = passes.get(os.path.normcase(folder))
         if known:
             print(f'post_codegen: module {os.path.basename(folder)}: every exact step on its own image {known[0]}')

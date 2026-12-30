@@ -62,6 +62,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ranks  # noqa: E402
 import reg_liveness as reg_liveness_mod  # noqa: E402  (sasrt-nx 2026-11-12, stage 1; port 121: tools/reg_liveness.py)
 # Port 833 (pes13-nx, 2026-12-12, GPL-3.0): the final tree's store-card runs (tools/gen_card_runs.py, game-code idea 16),
 # taken back when the index reads it (tools/switch_hot_bulk.py reads the final tree; post_codegen.py runs this tool on the
@@ -933,12 +934,32 @@ def summarise(name, lines):
             'promoted_only': sorted(set(callees) - plain_callees)}  # game-code idea 101
 
 
+class Lines:
+    """The lines of a generated file that another share holds: only the functions this share asked for."""
+
+    def __init__(self):
+        self.parts = {}     # first line of a function -> its lines
+
+    def __getitem__(self, at):
+        if isinstance(at, slice):
+            return self.parts[at.start]
+        first = max(a for a in self.parts if a <= at)
+        return self.parts[first][at - first]
+
+
+def synchronises(l):
+    """Can this line itself tell another thread about stores (game-code ideas 69, 135, 140)?"""
+    return bool(ATOMIC_LOAD.match(l) or ATOMIC_CAS.match(l) or ATOMIC_FENCE.match(l) or 'storeFromGuest' in l or
+                syncing_import(l) or 'REX_CALL_INDIRECT' in l or 'ppc_trap(' in l or 'REX_MM_' in l)
+
+
 class Index:
     """Every generated function: where its body is and its summary (cached by the files' modification times)."""
 
     def __init__(self, gen):
         self.gen = gen
         self.files = {}
+        self.closures = {}  # root -> closure_of's result, when known already
         paths = sorted(glob.glob(os.path.join(gen, '*_recomp.*.cpp')))
         if not paths:
             sys.exit('localize_native: no *_recomp.N.cpp in ' + gen)
@@ -948,6 +969,8 @@ class Index:
         # without their stops). Every cache written before this key is rebuilt once.
         me = f'{INDEX_FORMAT}-atomics{int(ATOMICS)}'
         try:
+            if ranks.size() > 1:
+                raise ValueError('a share')
             cached = json.load(open(INDEX, encoding='utf-8'))
             if cached.get('stamp') == stamp and cached.get('gen') == os.path.abspath(gen) and cached.get('tool') == me:
                 self.funcs = cached['funcs']
@@ -971,11 +994,39 @@ class Index:
                 s = summarise(m.group(1), code)
                 s['file'] = os.path.basename(p)
                 s['at'] = [i + 1, j]
+                if ranks.size() > 1:
+                    s['syncs'] = any(synchronises(l) for l in code)
                 self.funcs[m.group(1)] = s
                 i = j + 1
+        if ranks.size() > 1:
+            self.own = set(self.funcs)
+            self.funcs = ranks.merged(self.funcs)
+            return
         os.makedirs(os.path.dirname(INDEX), exist_ok=True)
         with open(INDEX, 'w', encoding='utf-8') as f:
             f.write(json.dumps({'gen': os.path.abspath(gen), 'stamp': stamp, 'tool': me, 'funcs': self.funcs}))
+
+    def share(self, names):
+        """Gets the text of the functions `names` that other shares hold."""
+        wanted = ranks.gather({n for n in names if n not in self.own})
+        texts = []
+        for names_ in wanted:
+            out = {}
+            for n in names_ & self.own:
+                f = self.funcs[n]
+                if f['file'] not in self.files:
+                    self.files[f['file']] = open(os.path.join(self.gen, f['file']), encoding='utf-8',
+                                                 errors='replace').read().split('\n')
+                out[n] = self.files[f['file']][f['at'][0]:f['at'][1]]
+            texts.append(out)
+        for part in ranks.gather(texts):
+            for n, lines in part[ranks.rank()].items():
+                f = self.funcs[n]
+                self.files.setdefault(f['file'], Lines()).parts[f['at'][0]] = lines
+
+    def syncs(self, name):
+        known = self.funcs[name].get('syncs')
+        return any(synchronises(l) for _, l in self.body(name)) if known is None else known
 
     def body(self, name):
         f = self.funcs[name]
@@ -985,8 +1036,8 @@ class Index:
         a, b = f['at']
         lines = self.files[f['file']]
         # (1-based line number in the generated file, text), comments left out.
-        return unleaf_numbered([(k + 1, plain_calls(lines[k])) for k in range(a, b)
-                                if not lines[k].lstrip().startswith('//') and card_run_line(lines[k]) is not None])
+        return unleaf_numbered([(k + 1, plain_calls(l)) for k, l in enumerate(lines[a:b], a)
+                                if not l.lstrip().startswith('//') and card_run_line(l) is not None])
 
 
 def strip_comments(text, toml=False):
@@ -1191,7 +1242,7 @@ class Hooks:
                 for fn in fs:
                     if fn.endswith(('.cpp', '.h', '.inc', '.hpp', '.c')):
                         paths.append((os.path.join(d, fn), False))
-        for path, toml in paths:
+        for path, toml in ranks.mine(paths):
             try:
                 text = open(path, encoding='utf-8', errors='ignore').read()
             except OSError:
@@ -1226,6 +1277,7 @@ class Hooks:
             self.addresses.update(m.upper() for m in re.findall(addr_re, text))
             if not toml:
                 self.words.update(re.findall(r'\b[A-Za-z_]\w{5,}\b', text))
+        self.addresses, self.words = ranks.union(self.addresses), ranks.union(self.words)
         self.natives = set(natives)
 
     def replaced(self, name):
@@ -2447,7 +2499,7 @@ def localize(index, hooks, reach, root, what, opts, out_dir, quiet=False, hand=N
     if hooks.replaced(root) and not opts.get('replaced'):
         sys.exit(f'localize_native: {root} is mentioned by an app or SDK source: a hook may replace it already')
     max_lines = int(opts.get('closure', 6000))
-    members, left_out = closure_of(index, hooks, root, max_lines, int(opts.get('member', 1200)))
+    members, left_out = index.closures.get(root) or closure_of(index, hooks, root, max_lines, int(opts.get('member', 1200)))
     for callee_, why_ in left_out.items():  # (2026-12-09: the closures' refusals by reason, for the batch's report)
         key_ = re.sub(r'\d+', 'N', re.sub(r'sub_[0-9A-F]{8}', 'X', why_))
         CLOSURE_WHY[key_] = CLOSURE_WHY.get(key_, 0) + 1
@@ -2487,10 +2539,8 @@ def localize(index, hooks, reach, root, what, opts, out_dir, quiet=False, hand=N
             return True
         if any(s.startswith('host function') or 'setjmp' in s or 'longjmp' in s for s in f['special']):
             return True
-        for _, l in index.body(b):
-            if ATOMIC_LOAD.match(l) or ATOMIC_CAS.match(l) or ATOMIC_FENCE.match(l) or 'storeFromGuest' in l or \
-                    syncing_import(l) or 'REX_CALL_INDIRECT' in l or 'ppc_trap(' in l or 'REX_MM_' in l:  # (135, 140)
-                return True
+        if index.syncs(b):
+            return True
         result = any(call_syncs(c) for c in f['callees'])
         sync_memo[b] = result
         return result
@@ -3387,7 +3437,7 @@ def key_of(root, opts):
     return 'banjo_cpu_native_' + (root if root.startswith('sub_') else re.sub(r'^rex_', '', root).lower())[:56]
 
 
-def write_list(entries, out_dir, bulk=()):
+def write_list(entries, out_dir, bulk, sizes):
     """banjo_hot_all.h (the copies) and banjo_hot_list.inc (one BANJO_HOT_HOOK line each) for banjo_hot_guest.cpp;
     banjo_hot_bulk_<k>.inc (the bulk list's headers and BANJO_HOT_HOOK_BULK lines) for banjo_hot_shard_<k>.cpp."""
     # renut-ultimate (port 69, 2026-11-10, blur-nx): a fresh tree has no generated/hot yet (a new port's first PC build
@@ -3414,13 +3464,13 @@ def write_list(entries, out_dir, bulk=()):
             pinned = []
     pinned_roots = {e[0] for e in pinned}
     rest = sorted((e for e in bulk if e[0] not in pinned_roots),
-                  key=lambda e: -os.path.getsize(os.path.join(out_dir, f'n_{identifier(e[0])}.h')))
+                  key=lambda e: -sizes[e[0]])
     if pinned:
         print(f'localize_native: the {len(pinned)} busiest copies of the PGO run in shard 0 (game-code idea 80)')
     for k_order, (root, opts, what) in enumerate(pinned + rest):
         rid = identifier(root)
         shard = shards[0] if k_order < len(pinned) else min(shards, key=lambda s: s[0])
-        shard[0] += os.path.getsize(os.path.join(out_dir, f'n_{rid}.h'))
+        shard[0] += sizes[root]
         desc = ('Bulk localized copy of %s: %s' % (root, what)).replace('\\', '/').replace('"', "'")
         shard[1] += [f'#include "n_{rid}.h"',
                      f'BANJO_HOT_HOOK_BULK({root}, {rid}, {key_of(root, opts)}, {"false" if opts.get("off") or opts.get("replaced") else "true"}, '
@@ -3496,6 +3546,8 @@ def main():
     ap.add_argument('--survey', action='store_true', help='only say what a copy of each name would contain')
     ap.add_argument('--what', default='')
     a = ap.parse_args()
+    import import_reads
+    import_reads.share_sources()
     if os.path.abspath(a.gen) != os.path.abspath(GEN):
         GEN = a.gen
         if '--out' not in sys.argv:
@@ -3547,16 +3599,31 @@ def main():
         survey(index, hooks, reach, a.names)
         return
     if a.list:
+        mine = {e[0] for e in entries + bulk}
+        if ranks.size() > 1:    # the largest functions first, dealt out in turn; and the text of what their copies hold
+            by_size = sorted(mine, key=lambda n: (-index.funcs[n]['lines'] if n in index.funcs else 0, n))
+            mine = set(by_size[ranks.rank()::ranks.size()])
+            index.closures = {root: closure_of(index, hooks, root, int(opts.get('closure', 6000)), int(opts.get('member', 1200)))
+                              for root, opts, _ in entries + bulk if root in mine and root in index.funcs}
+            index.share({m for members, _ in index.closures.values() for m in members})
+        sizes, refused = {}, {}
         for root, opts, what in entries:
-            localize(index, hooks, reach, root, what, opts, a.out, hand=hand)
-        made, skipped = [], []
+            if root in mine:
+                localize(index, hooks, reach, root, what, opts, a.out, hand=hand)
         for root, opts, what in bulk:
+            if root not in mine:
+                continue
             try:
                 localize(index, hooks, reach, root, what, opts, a.out, quiet=True, hand=hand)
-                made.append((root, opts, what))
+                sizes[root] = os.path.getsize(os.path.join(a.out, f'n_{identifier(root)}.h'))
             except SystemExit as e:  # a form the tool refuses: that function stays generated code
-                skipped.append(f'{root} ({str(e).replace("localize_native: ", "")[:90]})')
-        write_list(entries, a.out, made)
+                refused[root] = f'{root} ({str(e).replace("localize_native: ", "")[:90]})'
+        sizes, refused = ranks.merged(sizes), ranks.merged(refused)
+        made = [(root, opts, what) for root, opts, what in bulk if root in sizes]
+        skipped = [refused[root] for root, _, _ in bulk if root in refused]
+        write_list(entries, a.out, made, sizes)
+        order = {e[0]: k for k, e in enumerate(entries + bulk)}
+        CLOSURE_LEFT[:] = sorted(sum(ranks.gather(CLOSURE_LEFT), []), key=lambda left: order[left[0]])
         print(f'localize_native: {LIVE_OUT_DROPPED[0]} return write-backs left out by LiveOut (idea 37)')
         print(f'localize_native: {CALL_SKIPPED[1]} register stores left out of {CALL_SKIPPED[0]} real calls (their '
               f'hand-overs) (stage 1, tools/reg_liveness.py; data {"used" if reg_liveness()["sites"] else "NOT available"}); '

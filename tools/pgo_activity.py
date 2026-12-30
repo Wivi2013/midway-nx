@@ -17,6 +17,7 @@ import json
 import os
 import re
 import struct
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TAG_FUNCTION = 0x01000000
@@ -86,6 +87,8 @@ def activity(pgo_dir, gen):
     if os.path.isfile(distilled):
         data = json.load(open(distilled, encoding='utf-8'))
         return data['activity'], data['matched'], data['other']
+    if getattr(sys, 'ranks', None):
+        sys.exit('pgo_activity: a share of the tree cannot name the .gcda files\' functions: %s is needed (--distill)' % DISTILLED)
     names = generated_names(gen)
     act, matched, other = {}, 0, 0
     for path in glob.glob(os.path.join(pgo_dir, '*.gcda')):

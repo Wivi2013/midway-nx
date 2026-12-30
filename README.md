@@ -19,7 +19,7 @@ recompiled to run specifically on the Switch, and it does not need any kind of o
 
   2.1: Attach the Title Update 1 package too (`TU_19K61UP_0000004000000.0000000000081`, found in `Content/0000000000000000/534307D9/000B0000/` on your Xbox 360).
 
-3: Press `Start building` then let the browser do its thing. It builds the port from your own files, right there on your computer: nothing gets uploaded. It takes about 13 minutes on a fast computer and your CPU will be busy, so go grab a coffee. Keep the tab open.
+3: Press `Start building` then let the browser do its thing. It builds the port from your own files, right there on your computer: nothing gets uploaded. It takes about 7 minutes on a fast computer and your CPU will be busy, so go grab a coffee. Keep the tab open.
 
   3.1: When it is done, press `Save as zip`.
 

@@ -71,6 +71,8 @@ import re
 import sys
 import time
 
+import ranks
+
 # ---------------------------------------------------------------------------------------------------------------------------
 # The tree: every file read once, every edit works on the text in memory, the changed files written at the end
 # ---------------------------------------------------------------------------------------------------------------------------
@@ -190,7 +192,7 @@ def each_hot(t, pattern, fn):
         if k and new != s:
             n += k
             t.put(p, new)
-    return n
+    return sum(ranks.gather(n))      # (what an edit does to the pch depends on the whole tree's places)
 
 
 def each_hot_lines(t, pattern, fn):
@@ -2221,11 +2223,9 @@ STAMP = 'codegen_batch8.stamp'
 
 def _digest(t):
     """One hash of the files the edits can change (the pch and hot/*.h), as they are in memory now."""
-    h = hashlib.sha256()
-    for p in [t.pch] + t.hot('*.h'):
-        if os.path.isfile(p):
-            h.update(os.path.basename(p).encode() + b'\0' + t.raw(p).encode('utf-8') + b'\0')
-    return h.hexdigest()
+    files = {os.path.basename(p): hashlib.sha256(t.raw(p).encode('utf-8')).hexdigest()
+             for p in [t.pch] + t.hot('*.h') if os.path.isfile(p)}
+    return hashlib.sha256(repr(sorted(ranks.merged(files).items())).encode()).hexdigest()
 
 
 def _read_stamp(gen):
@@ -2266,6 +2266,8 @@ def apply(gen, edits=None, verbose=True):
         try:
             n = fn(t)
         except Exception as exc:   # an unexpected shape of the text: the edit is skipped whole
+            if ranks.size() > 1:   # (the other shares cannot know: the build stops)
+                raise
             t.rollback()
             log('i%d %s FAILED, taken back: %s: %s' % (number, name, type(exc).__name__, exc))
             done[name] = None
@@ -2277,7 +2279,7 @@ def apply(gen, edits=None, verbose=True):
     written = t.flush()
     if verbose:
         log('%d files written' % written)
-    if written and all(v is not None for v in done.values()):
+    if any(ranks.gather(written)) and all(v is not None for v in done.values()):
         with open(os.path.join(t.gen, STAMP), 'w', encoding='utf-8', newline='\n') as f:
             f.write('edits: %s\ndigest: %s\n' % (names, _digest(t)))
     return done

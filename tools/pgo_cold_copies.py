@@ -18,6 +18,7 @@ import os
 import re
 
 import pgo_activity
+import ranks
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ON = os.environ.get('RENUT_PGO_COLD_COPIES', '1') != '0'
@@ -36,7 +37,7 @@ def main():
     ap.add_argument('--pgo', default=os.path.join(ROOT, 'pgo-inplace'))
     a = ap.parse_args()
     hot = os.path.join(a.gen, 'hot')
-    copies = sorted(CopyName(f) for f in glob.glob(os.path.join(hot, 'n_*.h')))
+    copies = sorted(ranks.union(CopyName(f) for f in glob.glob(os.path.join(hot, 'n_*.h'))))
     cold, why = [], 'no copies'
     if copies and ON and (glob.glob(os.path.join(a.pgo, '*.gcda'))
                           or os.path.isfile(os.path.join(a.pgo, pgo_activity.DISTILLED))):

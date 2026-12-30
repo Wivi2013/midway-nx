@@ -19,6 +19,8 @@ import os
 import re
 import sys
 
+import ranks
+
 LIS = str(-32119 * 65536)
 MARK = '// midway_thread_state\n#include "cpu/midway_crew.h"\n'
 OLD_MARK = '// midway_thread_state\nnamespace midway { extern thread_local constinit int g_random_at, g_effect_at, g_count_a_at, g_count_b_at, g_count_c_at; }\n'
@@ -155,13 +157,14 @@ def main():
             if not check:
                 with open(name, 'w', encoding='utf-8', newline='') as f:
                     f.write(text)
+    total, left, parts = [sum(x) for x in zip(*ranks.gather(total))], sum(ranks.gather(left)), sum(ranks.gather(PARTS[0]))
     if check and files:
         sys.exit(f'midway_thread_state: {files} files are not as this step leaves them')
     print(f'midway_thread_state: {"restored" if back else f"{total[0]} random, {total[1]} current effect, {total[2]} counts, {total[3]} line tests"}, {files} files written')
     if left:
         sys.exit(f'midway_thread_state: {left} places still use the fixed "current effect" word')
-    if not back and PARTS[0] != 1:
-        sys.exit(f'midway_thread_state: the list in 8226DBA0 was found {PARTS[0]} times')
+    if not back and parts != 1:
+        sys.exit(f'midway_thread_state: the list in 8226DBA0 was found {parts} times')
     if not back and (total[0] < 200 or total[1] < 10 or total[2] < 12 or total[3] < 8):
         sys.exit('midway_thread_state: fewer places than expected: the generated code changed its form')
 

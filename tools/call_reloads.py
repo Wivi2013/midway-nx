@@ -36,6 +36,8 @@ import os
 import re
 import sys
 
+import ranks
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MARKER = '// ssasr-nx: guest reloads after calls forwarded (tools/call_reloads.py)'
 MACROS = MARKER + '''
@@ -140,6 +142,7 @@ def hooked_named(gen, files, hooked, direct_calls):
             m = HEAD.match(line.rstrip('\r\n'))
             if m and not SUB_NAME.fullmatch(m.group(1)):
                 named.add(m.group(1))
+    named = ranks.union(named)
     if not named:
         return set()
     out = set()
@@ -150,7 +153,7 @@ def hooked_named(gen, files, hooked, direct_calls):
     for root in direct_calls.SOURCES:
         paths = [root] if os.path.isfile(root) else [os.path.join(d, f) for d, _, fs in os.walk(root) for f in fs
                                                       if f.endswith(direct_calls.CODE_SUFFIXES + ('.toml', '.txt'))]
-        for path in paths:
+        for path in ranks.mine(paths):
             try:
                 text = open(path, encoding='utf-8', errors='ignore').read()
             except OSError:
@@ -158,7 +161,7 @@ def hooked_named(gen, files, hooked, direct_calls):
             if path.endswith(direct_calls.CODE_SUFFIXES):
                 text = direct_calls.CodeOnly(text)
             out |= named & set(re.findall(r'[A-Za-z_]\w*', text))
-    return out
+    return ranks.union(out)
 
 
 def mmio_value(v):
@@ -481,8 +484,8 @@ def main():
     for p in files:
         lines, funcs = functions(p)
         texts[p] = (lines, funcs)
-        for name, i, j in funcs:
-            own[name] = summarise(name, lines[i + 1:j], hooked)
+        own[os.path.basename(p)] = [(name, summarise(name, lines[i + 1:j], hooked)) for name, i, j in funcs]
+    own = {name: found for _, funcs in sorted(ranks.merged(own).items()) for name, found in funcs}
     summaries = {}
     for name, (w, calls) in own.items():
         summaries[name] = ALL if w == ALL else set(w)

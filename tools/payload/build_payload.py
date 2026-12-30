@@ -357,7 +357,7 @@ def main():
     parser.add_argument("--port-object", type=Path, required=True)
     parser.add_argument("--make-port-object", action="store_true", help="link the port object first")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--version", default="1.0.0")
+    parser.add_argument("--version", default="1.0.1")
     parser.add_argument("--toolchain", type=Path, required=True, help="midway-toolchain.zip, whose id the payload names")
     parser.add_argument("--profile", type=Path, default=REPO / "pgo-inplace",
                         help="the profile app/generated was made with: the player's code is made with its list")

@@ -38,6 +38,8 @@ import re
 import struct
 import sys
 
+import ranks
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENTRY_POINT = 0x826F46F0  # banjo-nx: the image's PE header (AddressOfEntryPoint 0x6F46F0 + base 0x82000000; title update 3, the base's 0x82718798)
 
@@ -492,7 +494,7 @@ def address_taken(gen, image, starts, bodies):
     img = open(image, 'rb').read()
     taken = collections.defaultdict(set)
     code_lo, code_hi = code_base - image_base, code_base - image_base + code_size
-    for name, va, size in sections(img):
+    for name, va, size in sections(img) if ranks.rank() == 0 else ():
         lo, hi = va, min(va + size, len(img))
         if name == '.pdata' or (lo >= code_lo and hi <= code_hi) or hi <= lo:
             continue
@@ -547,7 +549,7 @@ def address_taken(gen, image, starts, bodies):
     for root in sources:
         paths = [root] if os.path.isfile(root) else [os.path.join(d, f) for d, _, fs in os.walk(root) for f in fs
                                                       if f.endswith(('.cpp', '.h', '.hpp', '.inc', '.c', '.toml', '.txt'))]
-        for path in paths:
+        for path in ranks.mine(paths):
             # sasrt-nx (2026-11-11, port 74; its idea 37): the localized copies' own lists (tools/localize_native.py)
             # name functions without calling them: a copy's hook runs for the same direct callers, the copy or the
             # original. (Their calls are still hooked sub_X calls, tools/direct_calls.py: main() below counts those
@@ -590,7 +592,7 @@ def address_taken(gen, image, starts, bodies):
                 a = int(h, 16)
                 if a in starts:
                     taken[a].add('named in ' + os.path.relpath(path, ROOT).replace(os.sep, '/'))
-    return taken
+    return collections.defaultdict(set, ranks.merged_with(set.union, taken))
 
 
 # --- the analysis --------------------------------------------------------------------------------------------------
@@ -661,7 +663,7 @@ def main():
     named = dcd.named_functions(a.gen)
     hooked_named = dcd.hooked_names(set(named))
     bodies = dcd.all_functions(a.gen, named)
-    starts = set(bodies)
+    starts = ranks.union(bodies)
     taken = address_taken(a.gen, a.image, starts, bodies)
     # banjo-nx (2026-10-15): gotos to tools/loop_locals.py's border stubs are followed to their real target first
     # (dead_ctx_defs.resolve_stubs): parse_function took them for edges to the instruction after the stubs.
@@ -721,7 +723,8 @@ def main():
             local |= node.use & state
             if node.call:
                 calls.append((node.call, state))
-        summary[addr] = (local, calls)
+        summary[addr] = (local, list(dict.fromkeys(calls)))
+    summary = ranks.merged(summary)
     ue = {addr: s[0] for addr, s in summary.items()}
     callers_of = collections.defaultdict(set)
     for addr, (_, calls) in summary.items():
@@ -770,18 +773,21 @@ def main():
                     out_a |= live_a[s]
                     out_t |= live_t[s]
                 sites[callee].append((addr, out_a, out_t))
+    sites = ranks.merged_with(list.__add__, sites)
+    tails = ranks.merged_with(set.union, tails)
+    direct = collections.Counter(ranks.merged_with(int.__add__, direct))
+    thunks = ranks.union(addr for addr, nodes in parsed.items() if len(nodes) == 4 and nodes[3].tail)
 
     # 3. LiveOut to a fixed point; ALL for every function with an address outside direct calls or with no caller.
     live_out = {}
-    for addr, nodes in parsed.items():
+    for addr in starts:
         if addr in taken:
             live_out[addr] = ALL
         elif not direct[addr]:
             # Nobody calls it directly and its address is nowhere: a jump thunk whose callers the generator sends
             # straight to the target (thunk_calls.py) is unreached and passes nothing on; anything else might be
             # reached in a way this analysis cannot see.
-            thunk = len(nodes) == 4 and nodes[3].tail
-            live_out[addr] = 0 if thunk else ALL
+            live_out[addr] = 0 if addr in thunks else ALL
         else:
             live_out[addr] = 0
     unknown_calls = set()
@@ -789,6 +795,7 @@ def main():
         for node in nodes:
             if node.call and not node.call[1]:
                 unknown_calls.add(node.call[0])
+    unknown_calls = ranks.union(unknown_calls)
     for addr in unknown_calls:
         if addr in live_out:
             live_out[addr] = ALL
@@ -799,7 +806,7 @@ def main():
     for callee, callers in tails.items():
         for caller in callers:
             callees_of[caller].add(callee)
-    work = set(addr for addr in parsed if live_out[addr] != ALL)
+    work = set(addr for addr in starts if live_out[addr] != ALL)
     while work:
         addr = work.pop()
         if live_out[addr] == ALL:

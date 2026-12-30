@@ -30,6 +30,8 @@ import os
 import re
 import sys
 
+import ranks
+
 ON = os.environ.get('RENUT_GEN_CARD_RUNS', '1') != '0'
 # game-code idea 73: blur-nx's CG-11 rule for the generated tree: no flush before a direct call whose callee's tree
 # cannot tell another thread about stores. RENUT_GEN_CARD_RUNS_CALL_SYNCS=0: every call flushes.
@@ -250,6 +252,7 @@ def quiet_functions(files, copies):
             if m.group(1):  # (a leaf copy, inl_sub_X, is its original's text: the original stands for it)
                 bodies[m.group(1)] = [l for l in lines[i + 1:j] if not l.lstrip().startswith('//')]
             i = j + 1
+    names, copies = ranks.union(bodies), ranks.union(copies)
     syncs, callers = set(), {}
     for name, body in bodies.items():
         text = '\n'.join(body)
@@ -262,10 +265,11 @@ def quiet_functions(files, copies):
             for c in CALLEE.finditer(l):
                 callee = c.group(2) or c.group(3) or c.group(4)
                 hooked = c.group(2) and not c.group(1) and callee not in copies
-                if hooked or callee not in bodies:
+                if hooked or callee not in names:
                     syncs.add(name)
                 else:
                     callers.setdefault(callee, set()).add(name)
+    syncs, callers = ranks.union(syncs), ranks.merged_with(set.union, callers)
     work = list(syncs)
     while work:
         f = work.pop()
@@ -273,7 +277,7 @@ def quiet_functions(files, copies):
             if caller not in syncs:
                 syncs.add(caller)
                 work.append(caller)
-    return frozenset(n for n in bodies if n not in syncs)
+    return frozenset(n for n in names if n not in syncs)
 
 
 def copy_names(gen):

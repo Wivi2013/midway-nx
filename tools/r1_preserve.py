@@ -37,6 +37,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import leaf_dead_stores as lds  # noqa: E402
 import dead_ctx_defs as dcd  # noqa: E402
+import ranks  # noqa: E402
 
 DFORM = re.compile(r'^(-?\d+)\((r\d+)\)$')
 # no-return functions (tools/non_argument_audit.py's list in docs/codegen-enhancements.md)
@@ -163,7 +164,8 @@ def flow(nodes, ins, chunks, delta_of, indirect_ok):
 
 def solve(parsed, named, names, out_dir, indirect_preserve, near_exact):
     noret = set(int(x, 16) for x in NORETURN if re.fullmatch(r'[0-9A-F]{8}', x)) |         set(named[x] for x in NORETURN if x in named)
-    delta = {addr: ('noreturn' if addr in noret else 0) for addr in parsed}
+    starts = ranks.union(parsed)
+    delta = {addr: ('noreturn' if addr in noret else 0) for addr in starts}
     reason = {}
     callers = collections.defaultdict(set)
     for addr, (nodes, _, _, _) in parsed.items():
@@ -179,10 +181,24 @@ def solve(parsed, named, names, out_dir, indirect_preserve, near_exact):
             dl, _ = flow(nodes, ins, chunks, lambda x: 'noreturn' if x in noret else 0, indirect_preserve)
             if sj or dl != 0:
                 intrinsic.add(addr)
+        intrinsic = ranks.union(intrinsic)
     work = set(parsed)
     flips = collections.Counter()
     rounds = 0
-    while work:
+    told = dict(delta)      # what the other shares know of this one's functions
+    while True:
+        if not work:        # this share is done until another one's result changes
+            news = {addr: delta[addr] for addr in parsed if delta[addr] != told[addr]}
+            told.update(news)
+            for part in ranks.gather(news):
+                if ranks.size() > 1:
+                    for addr, dl in part.items():
+                        if addr not in parsed:
+                            delta[addr] = dl
+                            work |= callers.get(addr, set())
+            if not ranks.union([ranks.rank()] if work else []):
+                break
+            continue
         rounds += 1
         addr = work.pop()
         if addr in noret:
@@ -206,6 +222,7 @@ def solve(parsed, named, names, out_dir, indirect_preserve, near_exact):
                 reason.pop(addr, None)
             work |= callers[addr]
     preserving = {x for x, v in delta.items() if v == 0 or v == 'noreturn'}
+    reason = ranks.merged(reason)
     out = {'preserving': sorted(names.get(x, 'sub_%08X' % x) for x in preserving),
            'delta': {names.get(x, 'sub_%08X' % x): v for x, v in sorted(delta.items()) if v not in (0,)},
            'not': {names.get(x, 'sub_%08X' % x): r for x, r in sorted(reason.items()) if delta[x] is None}}
@@ -214,7 +231,7 @@ def solve(parsed, named, names, out_dir, indirect_preserve, near_exact):
     json.dump(out, open(os.path.join(out_dir, 'r1_preserve.json'), 'w'), indent=0)
     kinds = collections.Counter(r.split(' at ')[0] for r in reason.values())
     print('r1_preserve: %d functions, %d preserve r1 (%d rounds); not: %d %s%s' % (
-        len(parsed), len(preserving), rounds, len(reason), dict(kinds),
+        len(starts), len(preserving), rounds, len(reason), dict(kinds),
         '; near-exact: %d unproven in their own body' % len(intrinsic) if near_exact else ''))
 
 

@@ -29,6 +29,8 @@ import os
 import re
 import sys
 
+import ranks
+
 
 def gen_file(gen, suffix):
     """renut-ultimate (2026-11-19, port 186; found by sasrt-nx's sync): the generator names its files after the project
@@ -126,7 +128,7 @@ def main():
         p = open(pch, encoding='utf-8').read()
         if 'REX_INL(' not in p:
             open(pch, 'w', encoding='utf-8', newline='\n').write(p + PCH_MACRO)
-    leaves = parse_functions(files, max_ins, hot, hot_max)
+    leaves = ranks.merged(parse_functions(files, max_ins, hot, hot_max))
     # The files that define each hot edge's caller: only they get a copy of a callee above --max.
     hot_files = {}
     if hot:

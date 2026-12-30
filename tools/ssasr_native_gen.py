@@ -247,6 +247,8 @@ def main():
             if l:
                 parts = l.split()
                 funcs.append((parts[0], 'opaque' in parts[1:]))
+    if funcs and getattr(sys, 'ranks', None):
+        sys.exit('ssasr_native_gen: ssasr_natives.txt is not empty: this step reads the whole tree (tools/pass_groups.py, RANKED)')
     written = []
     for item, opaque in funcs:
         fn, _, key = item.partition(':')
