@@ -9,6 +9,9 @@ Everything made from the game stays out of the repository (`.gitignore`): `app/a
 - devkitA64, libnx and deko3d from [devkitPro](https://devkitpro.org).
 - Python 3 with `xxhash` (`PY` names the interpreter for the shader and Switch scripts).
 - The shader tools, SPIRV-Cross and uam: `bash tools/deko3d_build_tools.sh [SPIRV-Cross source]`, into `out/deko3d_tools`.
+- Microsoft's shader compiler, dxc: `dxc_2024_07_31.zip` from
+  [its July 2024 release](https://github.com/microsoft/DirectXShaderCompiler/releases/tag/v1.8.2407). Copy `bin/x64` and
+  `lib/x64` from the zip into `app/thirdparty/reblue-XenosRecomp/thirdparty/dxc-bin`. It is not in the repository.
 
 ## 1. The game
 
