@@ -21,6 +21,16 @@ class RussianTextTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ru.translate({"a": "#BUTTON# %s"}, {}, {}, extra)
 
+    def test_allow_inherited_non_ascii_gaps_in_the_same_string(self):
+        original = {"a": "ąćęśź", "b": "A\x94"}
+        values = {"a": "ąćęśź", "b": "Я \x94"}
+        self.assertEqual(ru.missing_glyphs(original, values, {ord("Я")}), set())
+
+    def test_require_ascii_and_new_characters_even_if_used_in_other_strings(self):
+        original = {"a": "A", "b": "ą"}
+        values = {"a": "A ąЯ", "b": "ą"}
+        self.assertEqual(ru.missing_glyphs(original, values, set()), set(map(ord, "AąЯ")))
+
     def test_reject_wrong_disc_before_creating_output(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

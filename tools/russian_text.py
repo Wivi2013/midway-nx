@@ -96,6 +96,13 @@ def replace_fonts(pack, fonts):
     return output
 
 
+def missing_glyphs(original, values, glyphs):
+    # The console text already uses some non-ASCII characters absent from its own font.
+    required = {ord(c) for key, text in values.items() for c in text
+                if c != " " and (c.isascii() or c not in original[key])}
+    return required - glyphs
+
+
 def stage(game, pc, output, overrides):
     source = {}
     for name, digest in ORIGINALS.items():
@@ -114,7 +121,7 @@ def stage(game, pc, output, overrides):
              for name in ("batang2_24.dat", "batang2_24.tga")}
     dat = fonts["fonts/batang2_24.dat"]
     glyphs = {struct.unpack_from("<I", dat, i)[0] for i in range(6, len(dat) - 23, 24)}
-    missing = {ord(c) for text in values.values() for c in text if c != " "} - glyphs
+    missing = missing_glyphs(original, values, glyphs)
     if missing or not fonts["fonts/batang2_24.tga"]:
         raise ValueError(f"Check the PC font files. Missing glyphs: {sorted(missing)}")
     pack = replace_fonts(source[PACK], fonts)
