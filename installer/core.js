@@ -88,6 +88,18 @@ export async function writeZip(entries, write, signal, onFile, onBytes) {
   await zip.finish();
 }
 
+// Check only the destination folder, without creating anything on the card.
+export async function hasInstallFiles(root) {
+  let folder = root;
+  try {
+    for (const part of ROOT.split('/').filter(Boolean)) folder = await folder.getDirectoryHandle(part);
+  } catch (error) {
+    if (error.name === 'NotFoundError') return false;
+    throw error;
+  }
+  return !(await folder.keys().next()).done;
+}
+
 export async function writeDirectory(entries, root, signal, onFile, onBytes) {
   const folders = new Map([['', root]]);
   for (const item of entries) {

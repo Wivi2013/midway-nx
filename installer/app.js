@@ -1,4 +1,4 @@
-import { ROOT, cardEntries, readDisc, readDlc, readTitleUpdate, writeDirectory, writeZip } from './core.js';
+import { ROOT, cardEntries, hasInstallFiles, readDisc, readDlc, readTitleUpdate, writeDirectory, writeZip } from './core.js';
 import { STAGES, build } from './builder.js';
 import { customIcon, withIcon } from './icon.js';
 import { downloadSize, loadRelease } from './release.js';
@@ -158,6 +158,10 @@ async function write(kind) {
     if (kind === 'sd') {
       const root = await window.showDirectoryPicker({ id: 'sd', mode: 'readwrite' });
       begin();
+      if (await hasInstallFiles(root) && !window.confirm(
+        ROOT + ' already contains files. Reinstalling will replace midway-nx.toml and matching game files, ' +
+        'including custom translations. Cancel to back them up first. Continue?'
+      )) return;
       await writeDirectory(list, root, signal, onFile, onBytes);
     } else {
       const handle = await window.showSaveFilePicker({ suggestedName: 'midway-nx-sd.zip',
@@ -176,9 +180,10 @@ async function write(kind) {
     state.written = true;
   } catch (error) {
     if (error.name !== 'AbortError') fail('write', error);
+  } finally {
+    state.busy = null;
+    refresh();
   }
-  state.busy = null;
-  refresh();
 }
 $('write-sd').addEventListener('click', () => write('sd'));
 $('write-zip').addEventListener('click', () => write('zip'));
