@@ -44,6 +44,18 @@ The game folder should look like this at the end
       midway-nx.toml                (game settings/debug options)
 ```
 
+### Optional Russian text and Cyrillic fonts
+
+For disc `44F57A0A` with Title Update 1, use a clean copy of the installed game folder and your Russian PC data. The PC folder needs `lockit/english.lan`, `lockit/russian.lan` and both `batang2_24.dat` and `batang2_24.tga` under `Fonts/Russian`. Use Python 3.10 or later from the repository root.
+
+```sh
+python tools/russian_text.py "/path/to/switch/midway-nx/game" "/path/to/PC data" midway-ru
+```
+
+The script matches console keys first, then unambiguous English strings. It checks button prompts, format placeholders and font coverage. Unmatched lines stay in English and their IDs are printed. To supply your own translations, pass `--overrides extra.json` with a UTF-8 JSON object mapping each printed ID to a string. Keep the original placeholders in order. Use a new output directory for each run.
+
+Back up `game/lockit/english.lan` and `game/mpak/Skel_Init.mpak` together. Copy the contents of `midway-ru` into `switch/midway-nx/game`, choose **English** and restart. Restore both originals to undo. Reinstalling can replace both files. This changes in-game text and fonts only. Audio stays as installed.
+
 # In-game Quick Settings menu
 
 This port comes with a built-in quick settings menu that allows the customization of some gameplay features and accessibility settings.
